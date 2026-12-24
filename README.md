@@ -2,8 +2,8 @@
 
 **Parked.** This project explores 172,585 government crop price records from 16 Indian states, 19 February to 19 May 2025. The data is not updated.
 
-- **Still works:** the price explorer, in the [app](https://indiamandi.streamlit.app/) (press the button if it is asleep, then open the Price Explorer tab) or on your own computer.
-- **No longer works in the app:** the AI question tab. Its API key was revoked, so questions return an error. The code is still here and runs with your own key.
+- **Still works:** the price explorer, in the [app](https://indiamandi.streamlit.app/) (press the button if it is asleep) or on your own computer.
+- **Off in the app:** the AI question tab, because its API key was revoked. The code is still here and runs with your own key.
 
 ![Price Explorer](screenshots/price_explorer.png)
 
@@ -16,7 +16,7 @@
 - **Coverage:** 16 states, 269 markets, 144 commodities
 - **Fields:** state, district, market, commodity, variety, grade, lowest, highest and most common (modal) price
 
-The app's sidebar says 268 markets because it counts market names. Haryana and Uttar Pradesh each have a market called Fatehabad, so there are 269.
+Counting market names alone gives 268, because Haryana and Uttar Pradesh each have a market called Fatehabad.
 
 This is not all of India. Large states such as Maharashtra and Karnataka are missing, and Madhya Pradesh has only 314 records.
 
@@ -102,7 +102,7 @@ echo 'ANTHROPIC_API_KEY = ""' > .streamlit/secrets.toml
 streamlit run src/app.py
 ```
 
-To use the question tab, put your own Anthropic API key in that file. To search by meaning instead of keywords, run `python src/embed.py` first.
+To use the question tab, put your own Anthropic API key in that file and add the line `ENABLE_QUESTIONS = true`. To search by meaning instead of keywords, run `python src/embed.py` first.
 
 ---
 

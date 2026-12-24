@@ -1,6 +1,7 @@
 """
-IndiaMandi — AI-Powered Agri Price Intelligence Tool
-Streamlit web app with RAG-based Q&A, Price Explorer, and live stats.
+IndiaMandi — crop price explorer (parked project)
+Streamlit app over a fixed set of price records, 19 Feb to 19 May 2025.
+The question tab is off unless ENABLE_QUESTIONS is set in secrets.toml.
 Run: streamlit run src/app.py
 """
 
@@ -17,10 +18,10 @@ from agent import ask, get_chart_data, _get_dataframe
 
 # ── Page Config ────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="IndiaMandi — Agri Price Intelligence",
+    page_title="IndiaMandi — Crop Price Explorer",
     page_icon="🌾",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 # ── Custom CSS (works in both light & dark themes) ─────────────────
@@ -147,12 +148,18 @@ def load_data():
 
 df = load_data()
 API_KEY = st.secrets.get("ANTHROPIC_API_KEY", "")
+# Off by default: the hosted app's API key was revoked.
+QUESTIONS_ON = st.secrets.get("ENABLE_QUESTIONS", False)
+
+NUM_STATES = df['State'].nunique()
+# Count by state and name: Haryana and Uttar Pradesh both have a Fatehabad.
+NUM_MARKETS = df.groupby(['State', 'Market']).ngroups
 
 
 # ── Sidebar ────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown("## 🌾 IndiaMandi")
-    st.markdown("*AI-Powered Agri Price Intelligence*")
+    st.markdown("*Crop price explorer*")
     st.markdown("---")
 
     # Live stats
@@ -161,8 +168,8 @@ with st.sidebar:
 
     st.markdown(f"""
     <div class="stat-card">
-        <h3>{df['Market'].nunique():,}</h3>
-        <p>Mandis Tracked</p>
+        <h3>{NUM_MARKETS}</h3>
+        <p>Markets (mandis)</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -175,36 +182,37 @@ with st.sidebar:
 
     st.markdown(f"""
     <div class="stat-card">
-        <h3>{df['State'].nunique()}</h3>
-        <p>States Covered</p>
+        <h3>{NUM_STATES}</h3>
+        <p>States</p>
     </div>
     """, unsafe_allow_html=True)
 
     st.markdown(f"""
     <div class="stat-card">
         <h3>{latest_date}</h3>
-        <p>Latest Data</p>
+        <p>Last day of data</p>
     </div>
     """, unsafe_allow_html=True)
 
     st.markdown("---")
 
-    # Sample questions
-    st.markdown("### 💡 Try these questions")
+    if QUESTIONS_ON:
+        # Sample questions
+        st.markdown("### 💡 Try these questions")
 
-    sample_questions = [
-        "Where is onion cheapest in India?",
-        "What is the price of tomato in Kerala?",
-        "Which state has the most expensive potato?",
-        "Compare rice prices across states",
-    ]
+        sample_questions = [
+            "Where is onion cheapest?",
+            "What is the price of tomato in Kerala?",
+            "Which state has the most expensive potato?",
+            "Compare rice prices across states",
+        ]
 
-    for sq in sample_questions:
-        if st.button(sq, key=f"sample_{sq}", use_container_width=True):
-            st.session_state['user_question'] = sq
-            st.session_state['run_question'] = True
+        for sq in sample_questions:
+            if st.button(sq, key=f"sample_{sq}", use_container_width=True):
+                st.session_state['user_question'] = sq
+                st.session_state['run_question'] = True
 
-    st.markdown("---")
+        st.markdown("---")
     st.markdown(
         f"📊 **Data range:**  \n{earliest_date} → {latest_date}  \n"
         f"**Total records:** {len(df):,}"
@@ -213,31 +221,42 @@ with st.sidebar:
 
 
 # ── Main Header ────────────────────────────────────────────────────
-st.markdown("""
+st.markdown(f"""
 <div class="main-header">
     <h1>🌾 IndiaMandi</h1>
-    <p>Ask any question about crop prices across India's APMC mandis.
-       Powered by RAG + Claude AI with real market data.</p>
+    <p>{len(df):,} government crop price records from {NUM_STATES} Indian states,
+       {earliest_date} to {latest_date}. This project is parked, so the data is not updated.</p>
 </div>
 """, unsafe_allow_html=True)
 
 
 # ── Tabs ───────────────────────────────────────────────────────────
-tab1, tab2 = st.tabs(["🤖 AI Price Assistant", "📊 Price Explorer"])
+explorer_tab, question_tab = st.tabs([
+    "📊 Price Explorer",
+    "🤖 Questions" if QUESTIONS_ON else "🤖 Questions (off)",
+])
 
 
 # ══════════════════════════════════════════════════════════════════
-# TAB 1: AI CHAT
+# QUESTIONS (off in the hosted app)
 # ══════════════════════════════════════════════════════════════════
-with tab1:
+with question_tab:
     # Check for sample question from sidebar
     default_question = st.session_state.pop('user_question', '')
 
-    user_question = st.text_input(
-        "Ask anything about crop prices in India:",
-        value=default_question,
-        placeholder="e.g., Where is onion cheapest in Maharashtra?",
-    )
+    if QUESTIONS_ON:
+        user_question = st.text_input(
+            "Ask about the crop prices in this data:",
+            value=default_question,
+            placeholder="e.g., Where is onion cheapest in Kerala?",
+        )
+    else:
+        user_question = ''
+        st.info(
+            "This tab is off. It used to answer typed questions about crop prices with an AI "
+            "model, but its API key was revoked. You can still run it with your own key: see "
+            "the [README](https://github.com/errorboy4O4/indiamandi#run-it-yourself)."
+        )
 
     # Use sidebar question if just clicked, otherwise use text input
     active_question = default_question if default_question else user_question
@@ -273,7 +292,7 @@ with tab1:
                             layout = get_chart_layout()
                             layout['title'] = (
                                 f"{top_commodity} — Average Price Trend"
-                                + (f" ({top_state})" if top_state else " (All India)")
+                                + (f" ({top_state})" if top_state else " (all states in the data)")
                             )
                             fig.update_layout(**layout)
                             st.plotly_chart(fig, use_container_width=True)
@@ -293,9 +312,9 @@ with tab1:
 
 
 # ══════════════════════════════════════════════════════════════════
-# TAB 2: PRICE EXPLORER
+# PRICE EXPLORER
 # ══════════════════════════════════════════════════════════════════
-with tab2:
+with explorer_tab:
     st.markdown("### Explore Commodity Prices Across Mandis")
 
     # ── Filters ──
@@ -312,7 +331,7 @@ with tab2:
         selected_state = st.selectbox("📍 State", states)
 
     with col3:
-        period_options = {"Last 7 days": 7, "Last 30 days": 30, "Last 90 days": 90}
+        period_options = {"Last 7 days of data": 7, "Last 30 days of data": 30, "All 90 days": 90}
         selected_period_label = st.selectbox("📅 Period", list(period_options.keys()), index=1)
         selected_period = period_options[selected_period_label]
 
@@ -322,7 +341,7 @@ with tab2:
     if selected_state != "All States":
         filtered = filtered[filtered['State'] == selected_state]
 
-    cutoff_date = df['Date'].max() - pd.Timedelta(days=selected_period)
+    cutoff_date = df['Date'].max() - pd.Timedelta(days=selected_period - 1)
     filtered = filtered[filtered['Date'] >= cutoff_date]
 
     if filtered.empty:
@@ -350,7 +369,7 @@ with tab2:
         layout = get_chart_layout()
         layout['title'] = (
             f"{selected_commodity} — Average Modal Price ({selected_period} days)"
-            + (f" in {selected_state}" if selected_state != "All States" else " (All India)")
+            + (f" in {selected_state}" if selected_state != "All States" else " (all states in the data)")
         )
         fig.update_layout(**layout)
         st.plotly_chart(fig, use_container_width=True)
@@ -359,7 +378,7 @@ with tab2:
         avg_price = filtered['Modal_Price'].mean()
         min_price = filtered['Modal_Price'].min()
         max_price = filtered['Modal_Price'].max()
-        num_mandis = filtered['Market'].nunique()
+        num_mandis = filtered.groupby(['State', 'Market']).ngroups
 
         stat_cols = st.columns(4)
         stat_cols[0].metric("Avg Price", f"₹{avg_price:,.0f}/q")
@@ -450,7 +469,7 @@ with tab2:
 # ── Footer ─────────────────────────────────────────────────────────
 st.markdown("---")
 st.markdown(
-    "<center><small style='color: #888;'>Built with Streamlit + ChromaDB + Claude AI | "
+    "<center><small style='color: #888;'>Built with Streamlit and Plotly | "
     "Data: data.gov.in (Govt of India) | "
     "IndiaMandi © 2025</small></center>",
     unsafe_allow_html=True,
